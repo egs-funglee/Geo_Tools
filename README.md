@@ -32,4 +32,5 @@
 2023-07-18	Remove Office Interop library, use Late Binding method
 2024-07-26	Bugfix CNV.ToString function with -9999 WD
 2025-04-19	Bugfix XYZ class which was ignoring 99.00m WD value in XYZ/DTM
+2026-12-14	Support Maggy CNV with record number = line number
 ```
