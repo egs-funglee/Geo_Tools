@@ -43,7 +43,7 @@ Public Class Baseform
         ReDim listboxstring(4)
         listboxstring(0) = "Double Click To browse Or Drag Raw CNV files Here"
         listboxstring(1) = ""
-        listboxstring(2) = "This Function version Is v20200731"
+        listboxstring(2) = "This Function version Is v20261214"
         listboxstring(3) = "Support time interpolated CNV And MagLog CNV"
         listboxstring(4) = "Re-calculate And smooth CMG from Filtered.CNV before splitting"
         Init_textbox(T1TextBox1)
@@ -415,10 +415,12 @@ Public Class Baseform
             listbox_file_filter2 = ") RAW.CNV"
             listbox_file_exclude2 = "DUMMY"
             Remove_listbox_items_if_not_contain(T1ListBox1, "RAW.CNV")
+            T1GroupBox2.Enabled = True
         Else
             listbox_file_filter2 = ".CNV"
             listbox_file_exclude2 = "RAW.CNV"
             Remove_listbox_items_if_ending_match(T1ListBox1, "RAW.CNV")
+            T1GroupBox2.Enabled = False
         End If
     End Sub
 

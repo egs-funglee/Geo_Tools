@@ -5,40 +5,60 @@
         Dim i As Integer
         Dim rb As Integer
         Dim lb As Integer
+        Dim ln As Integer = 1
         Dim outputfile As String = ""
         Dim file_path As String
-        file_path = "DUMMY"
+        file_path = "DUMMYDUMMY"
         Remove_listbox_items_if_contain(rawfilelistbox, "COMBINED")
         rawfilelistbox.SelectionMode = SelectionMode.One
         rawfilelistbox.Update()
-        For i = 0 To rawfilelistbox.Items.Count - 1
-            rawfilelistbox.SetSelected(i, True)
-            rb = rawfilelistbox.Items(i).ToString.LastIndexOf(") ") 'InStrRev(file_path(nIndex), ") ")
-            lb = rawfilelistbox.Items(i).ToString.LastIndexOf(" (") + 1 'InStrRev(file_path(nIndex), " (") + 1
-            If lb > 5 And rb - lb = 2 Then 'if have (#) on the filename
-                'If Not (Strings.Left(file_path, lb - 5) = Strings.Left(rawfilelistbox.SelectedItem.ToString, lb - 5)) then
-                If IsDiffLine(file_path, rawfilelistbox.SelectedItem.ToString) Then
-                    outputfile = Strings.Left(rawfilelistbox.SelectedItem.ToString, rb + 1) + " Combined" + Strings.Right(rawfilelistbox.SelectedItem.ToString, Strings.Len(rawfilelistbox.SelectedItem) - rb - 1)
-                    FileOpen(2, outputfile, OpenMode.Output, OpenAccess.Write)
-                    FileClose(2)
-                End If
-                Dim InputStrings() As String = IO.File.ReadAllLines(rawfilelistbox.SelectedItem.ToString)
-                IO.File.AppendAllLines(outputfile, InputStrings)
-                'ReDim InputStrings(0)
-            Else
-                outputfile = Strings.Left(rawfilelistbox.Items(i).ToString, Len(rawfilelistbox.Items(i).ToString) - 8) & " Combined.cnv"
-                If System.IO.File.Exists(outputfile) Then
+        If Baseform.T1G1RadioButton1.Checked Then
+            For i = 0 To rawfilelistbox.Items.Count - 1
+                rawfilelistbox.SetSelected(i, True)
+                rb = rawfilelistbox.Items(i).ToString.LastIndexOf(") ") 'InStrRev(file_path(nIndex), ") ")
+                lb = rawfilelistbox.Items(i).ToString.LastIndexOf(" (") + 1 'InStrRev(file_path(nIndex), " (") + 1
+                If lb > 5 And rb - lb = 2 Then 'if have (#) on the filename
+                    'If Not (Strings.Left(file_path, lb - 5) = Strings.Left(rawfilelistbox.SelectedItem.ToString, lb - 5)) then
+                    If IsDiffLine(file_path, rawfilelistbox.SelectedItem.ToString) Then
+                        outputfile = Strings.Left(rawfilelistbox.SelectedItem.ToString, rb + 1) + " Combined" + Strings.Right(rawfilelistbox.SelectedItem.ToString, Strings.Len(rawfilelistbox.SelectedItem) - rb - 1)
+                        FileOpen(2, outputfile, OpenMode.Output, OpenAccess.Write)
+                        FileClose(2)
+                    End If
                     Dim InputStrings() As String = IO.File.ReadAllLines(rawfilelistbox.SelectedItem.ToString)
                     IO.File.AppendAllLines(outputfile, InputStrings)
                     'ReDim InputStrings(0)
                 Else
-                    Dim InputStrings() As String = IO.File.ReadAllLines(rawfilelistbox.SelectedItem.ToString)
-                    IO.File.WriteAllLines(outputfile, InputStrings)
-                    'ReDim InputStrings(0)
+                    outputfile = Strings.Left(rawfilelistbox.Items(i).ToString, Len(rawfilelistbox.Items(i).ToString) - 8) & " Combined.cnv"
+                    If System.IO.File.Exists(outputfile) Then
+                        Dim InputStrings() As String = IO.File.ReadAllLines(rawfilelistbox.SelectedItem.ToString)
+                        IO.File.AppendAllLines(outputfile, InputStrings)
+                        'ReDim InputStrings(0)
+                    Else
+                        Dim InputStrings() As String = IO.File.ReadAllLines(rawfilelistbox.SelectedItem.ToString)
+                        IO.File.WriteAllLines(outputfile, InputStrings)
+                        'ReDim InputStrings(0)
+                    End If
                 End If
-            End If
-            file_path = rawfilelistbox.SelectedItem.ToString 'save this file path for appending in next loop
-        Next
+                file_path = rawfilelistbox.SelectedItem.ToString 'save this file path for appending in next loop
+            Next
+        Else 'is mag cnv with rec# = line number, no need to check for channel (#) in filename
+            For i = 0 To rawfilelistbox.Items.Count - 1
+                rawfilelistbox.SetSelected(i, True)
+
+                If IsDiffMagLine(file_path, rawfilelistbox.SelectedItem.ToString) Then
+                    outputfile = Strings.Left(rawfilelistbox.Items(i).ToString, Len(rawfilelistbox.Items(i).ToString) - 8) & " Combined.cnv"
+                    FileOpen(2, outputfile, OpenMode.Output, OpenAccess.Write)
+                    FileClose(2)
+                    ln = 1
+                End If
+
+                Dim InputStrings() As String = IO.File.ReadAllLines(rawfilelistbox.SelectedItem.ToString)
+                MagCNV_RN_Generator(InputStrings, ln)
+                IO.File.AppendAllLines(outputfile, InputStrings)
+
+                file_path = rawfilelistbox.SelectedItem.ToString 'save this file path for appending in next loop
+            Next
+        End If
     End Sub
 
     Sub Split_cnv(ByVal inputfile As String, rawfilelistbox As System.Windows.Forms.ListBox)
@@ -55,20 +75,24 @@
         Remove_listbox_items_if_contain(rawfilelistbox, "COMBINED")
 
         'Loop to get SOL EOL of each raw cnv (the record numbers)
+        Dim linelength As Integer = 32 'default length of line to compare for SOL/EOL
+        If Baseform.T1G1RadioButton2.Checked Then
+            linelength = 20 'for mag cnv, compare only date time part dd/mm/yyyy hh:mm:ss (no digit)
+        End If
         For i = 0 To rawfilelistbox.Items.Count - 1
             FileOpen(1, rawfilelistbox.Items(i).ToString, OpenMode.Input, OpenAccess.Read)
             'Get SOL
-            startline(i) = Strings.Left(LineInput(1), 32)
+            startline(i) = Strings.Left(LineInput(1), linelength)
             'Get EOL
             Do While Not EOF(1)
-                endline(i) = Strings.Left(LineInput(1), 32)
+                endline(i) = Strings.Left(LineInput(1), linelength)
             Loop
             FileClose(1)
         Next i
 
         Dim InputStrings() As String = IO.File.ReadAllLines(inputfile)
-        'Calc CMG And smooth with T1G2CheckBox1 Is clicked
-        If Baseform.T1G2CheckBox1.Checked Then
+        'Calc CMG And smooth with T1G2CheckBox1 Is clicked - for C-View CNV only
+        If Baseform.T1G2CheckBox1.Checked And Baseform.T1G1RadioButton1.Checked Then
 
             'Prepare CNV array and Calc inter-record bearing (Coarse CMG) in CNV array
             Dim cnv_array() As CNV
@@ -186,13 +210,13 @@
             sol = 1
             eol = 1
             If rawfilelistbox.Items(i).ToString.ToUpper.Contains("RAW.CNV") Then
-                outputfilelist(i) = Strings.Replace(rawfilelistbox.Items(i).ToString.ToUpper, "RAW.CNV", "Filtered.cnv")
+                outputfilelist(i) = If(rawfilelistbox.Items(i).ToString().LastIndexOf("RAW.CNV", StringComparison.OrdinalIgnoreCase) >= 0, rawfilelistbox.Items(i).ToString().Remove(rawfilelistbox.Items(i).ToString().LastIndexOf("RAW.CNV", StringComparison.OrdinalIgnoreCase), 7).Insert(rawfilelistbox.Items(i).ToString().LastIndexOf("RAW.CNV", StringComparison.OrdinalIgnoreCase), "Filtered.cnv"), rawfilelistbox.Items(i).ToString().ToUpper())
                 raw_cnv_match_pos = 25 'match rec number, ignore time because of time interpolation
                 raw_cnv_match_len = 8
             Else
-                outputfilelist(i) = Strings.Replace(rawfilelistbox.Items(i).ToString.ToUpper, ".CNV", " Filtered.cnv")
+                outputfilelist(i) = If(rawfilelistbox.Items(i).ToString().LastIndexOf(".CNV", StringComparison.OrdinalIgnoreCase) >= 0, rawfilelistbox.Items(i).ToString().Remove(rawfilelistbox.Items(i).ToString().LastIndexOf(".CNV", StringComparison.OrdinalIgnoreCase), 4).Insert(rawfilelistbox.Items(i).ToString().LastIndexOf(".CNV", StringComparison.OrdinalIgnoreCase), " Filtered.cnv"), rawfilelistbox.Items(i).ToString().ToUpper())
                 raw_cnv_match_pos = 1
-                raw_cnv_match_len = 32
+                raw_cnv_match_len = linelength
             End If
 
             Do While Not j = InputStrings.Count - 1 'while not eol of input filtered cnv, with index j
@@ -214,6 +238,10 @@
                 rawfilelistbox.SetSelected(i, True)
                 ReDim OutputStrings(0 To arraylength - 1)
                 Array.Copy(InputStrings, sol, OutputStrings, 0, arraylength)
+                If Baseform.T1G1RadioButton2.Checked Then 'reset rec# as line# for mag cnv
+                    Dim ln As Integer = 1
+                    MagCNV_RN_Generator(OutputStrings, ln)
+                End If
                 IO.File.WriteAllLines(outputfilelist(i), OutputStrings)
             End If
             'ReDim OutputStrings(0)
@@ -272,4 +300,21 @@
 
     End Function
 
+    Private Function IsDiffMagLine(ByVal ofn As String, ByVal nfn As String) As Boolean
+        IsDiffMagLine = True
+        Dim tempstr As String = nfn.Substring(0, nfn.Length - 8)
+        If ofn.Substring(0, ofn.Length - 8) = nfn.Substring(0, nfn.Length - 8) Then IsDiffMagLine = False
+    End Function
+
+    Private Sub MagCNV_RN_Generator(ByRef InputStrings() As String, ByRef ln As Integer)
+        Dim i, llen As Integer
+        Dim strL, strR As String
+        For i = 0 To InputStrings.Count - 1
+            llen = InputStrings(i).Length
+            strL = InputStrings(i).Substring(0, 25)
+            strR = InputStrings(i).Substring(33, llen - 33)
+            InputStrings(i) = strL & ln.ToString().PadLeft(8) & strR
+            ln += 1
+        Next
+    End Sub
 End Module
